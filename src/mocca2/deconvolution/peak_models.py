@@ -10,6 +10,11 @@ from numpy.typing import NDArray
 
 import numpy as np
 
+# Pre-computed constants to avoid recomputation in hot loops
+_SQRT2 = np.sqrt(2.0)
+_SQRT_PI = np.sqrt(np.pi)
+_2_OVER_SQRT_PI = 2.0 / _SQRT_PI
+
 
 class PeakModel:
     """Abstract class for functions that model peak shape"""
@@ -248,7 +253,7 @@ class Bemg(PeakModel):
         tm = t - m
         as2 = a * s**2
         bs2 = b * s**2
-        sq2s2 = np.sqrt(2 * s**2)
+        sq2s2 = _SQRT2 * s
 
         erfc_a_arg = (as2 + tm) / sq2s2
         exp_a_arg = a * as2 / 2 + a * tm
@@ -268,19 +273,16 @@ class Bemg(PeakModel):
     def grad(self, t: float | NDArray, *params: float) -> NDArray:
         h, m, s, a, b = params
         tm = t - m
-        ai = a
-        bi = b
-        as2 = ai * s**2
-        bs2 = bi * s**2
-        sq2s2 = np.sqrt(2 * s**2)
-        r2 = np.sqrt(2)
-        rpi = np.sqrt(np.pi)
+        s2 = s**2
+        as2 = a * s2
+        bs2 = b * s2
+        sq2s2 = _SQRT2 * s
 
         erfc_a_arg = (as2 + tm) / sq2s2
-        exp_a_arg = ai * as2 / 2 + ai * tm
+        exp_a_arg = a * as2 / 2 + a * tm
 
         erfc_b_arg = (bs2 - tm) / sq2s2
-        exp_b_arg = bi * bs2 / 2 - bi * tm
+        exp_b_arg = b * bs2 / 2 - b * tm
 
         part_a = np.exp(log_erfc(erfc_a_arg) + exp_a_arg)
         part_b = np.exp(log_erfc(erfc_b_arg) + exp_b_arg)
@@ -289,22 +291,22 @@ class Bemg(PeakModel):
 
         val = scale * (part_a + part_b)
 
-        d_erfc_a = -2 / rpi * np.exp(-(erfc_a_arg**2) + exp_a_arg)
-        d_erfc_b = -2 / rpi * np.exp(-(erfc_b_arg**2) + exp_b_arg)
+        d_erfc_a = -_2_OVER_SQRT_PI * np.exp(-(erfc_a_arg**2) + exp_a_arg)
+        d_erfc_b = -_2_OVER_SQRT_PI * np.exp(-(erfc_b_arg**2) + exp_b_arg)
 
         d_m = -d_erfc_a / sq2s2 - a * part_a
         d_m += d_erfc_b / sq2s2 + b * part_b
         d_m *= scale
 
-        d_s = d_erfc_a * (ai - tm / s**2) / r2 + s * ai**2 * part_a
-        d_s += d_erfc_b * (bi + tm / s**2) / r2 + s * bi**2 * part_b
+        d_s = d_erfc_a * (a - tm / s2) / _SQRT2 + s * a**2 * part_a
+        d_s += d_erfc_b * (b + tm / s2) / _SQRT2 + s * b**2 * part_b
         d_s *= scale
         d_s += 0.5 * (part_a + part_b)
 
-        d_a = s / r2 * d_erfc_a + (as2 + tm) * part_a
+        d_a = s / _SQRT2 * d_erfc_a + (as2 + tm) * part_a
         d_a *= scale
 
-        d_b = s / r2 * d_erfc_b + (bs2 - tm) * part_b
+        d_b = s / _SQRT2 * d_erfc_b + (bs2 - tm) * part_b
         d_b *= scale
 
         return np.array([val, d_m * h, d_s * h, d_a * h, d_b * h])
