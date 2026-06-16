@@ -97,7 +97,7 @@ class DeconvolvedPeak(Peak):
             integrals = np.array([c.integral for c in comps])
             spectra = np.array([c.spectrum for c in comps])
 
-            conc = np.sum([c.concentration for c in comps], axis=0)
+            conc = np.array([c.concentration for c in comps]).sum(axis=0)
             spectrum = np.sum(spectra.T * integrals, axis=1) / np.sum(integrals)
 
             peak_frac = np.sum(c.peak_fraction for c in comps)

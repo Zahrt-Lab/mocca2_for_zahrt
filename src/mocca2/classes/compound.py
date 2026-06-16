@@ -51,18 +51,15 @@ class Compound:
         """
 
         if self._absorption_maxima is None:
-            self._absorption_maxima = []
-
             second_deriv = gaussian_filter(
                 self.spectrum, len(self.spectrum) / 40, order=2
             )
             peaks, _ = find_peaks(-second_deriv, rel_height=0.3)
-            peaks = sorted(peaks)
+            peaks = np.sort(peaks)
             max_height = np.max(self.spectrum)
-            rel_heights = [self.spectrum[p] / max_height for p in peaks]
-            for p, h in zip(peaks, rel_heights):
-                if h > 0.03:
-                    self._absorption_maxima.append((p, h))
+            rel_heights = self.spectrum[peaks] / max_height
+            mask = rel_heights > 0.03
+            self._absorption_maxima = list(zip(peaks[mask].tolist(), rel_heights[mask].tolist()))
 
         return self._absorption_maxima
 
