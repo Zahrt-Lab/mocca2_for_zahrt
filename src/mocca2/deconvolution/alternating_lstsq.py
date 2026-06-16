@@ -74,7 +74,7 @@ def alternating_lstsq(
     else:
         raise Exception("One of `n_compounds`, `initial_spectra`, `initial concentrations` must be provided.")
     
-    s = (s.T / np.mean(s, axis=1)).T
+    s = s / np.mean(s, axis=1, keepdims=True)
 
     old_s = s
     old_c = c
@@ -85,7 +85,7 @@ def alternating_lstsq(
         # Update spectra
         s = spectra_from_concentrations(y, c)[0]
         # Normalize spectra
-        s = (s.T / np.mean(s, axis=1)).T
+        s = s / np.mean(s, axis=1, keepdims=True)
         # Update concentrations 
         c, mse = concentrations_from_spectra(y, s)
 
