@@ -139,7 +139,7 @@ def _estimate_background_noise(data: NDArray, peaks: List[Peak], mult: float = 4
 
     y = np.array(data)
 
-    keep = np.ones(y.shape) == 1.
+    keep = np.ones(y.shape, dtype=bool)
     for peak in peaks:
         keep[peak.left:peak.right] = False
 
@@ -150,14 +150,14 @@ def _estimate_background_noise(data: NDArray, peaks: List[Peak], mult: float = 4
         y = np.array(data)
     min_std = np.std(y) * 0.01
 
-    old_std = 0
+    old_std = 0.0
     while True:
         std = np.std(y)
         if std < min_std:
             return min_std
         if np.abs(old_std - std)/std < 1e-5:
             return std
-        y = np.clip(y, -mult*std, mult*std)
+        np.clip(y, -mult*std, mult*std, out=y)
         old_std = std
 
 

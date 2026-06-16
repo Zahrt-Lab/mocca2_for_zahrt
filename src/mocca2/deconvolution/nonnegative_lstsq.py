@@ -4,9 +4,9 @@ from numpy.typing import NDArray
 import numpy as np
 
 # from scipy.linalg import solve, LinAlgWarning
-from mocca2.deconvolution.nnls import nnls
-import warnings
-
+# from mocca2.deconvolution.nnls import nnls
+# import warnings
+from scipy.optimize import nnls as scipy_nnls
 
 def concentrations_from_spectra(
     data: NDArray, spectra: NDArray
@@ -35,20 +35,20 @@ def concentrations_from_spectra(
         data.shape[0] == spectra.shape[1]
     ), "The shapes do not match in concentrations_from_spectra()"
 
-    concs = []
-    error = 0
-    for t in range(data.shape[1]):
-        try:
-            conc, loss = nnls(spectra.T, data[:, t])
-        except:
-            # if failed to converge, solve with l2 norm
-            conc, loss = nnls(spectra.T, data[:, t], l2=1e-3)
-
-        concs.append(conc)
+    A = spectra.T  # [wavelength, compound]
+    n_comps = spectra.shape[0]
+    n_time = data.shape[1]
+    
+    concentrations = np.empty((n_comps, n_time))
+    error = 0.0
+    for t in range(n_time):
+        conc, loss = scipy_nnls(A, data[:, t])
+        concentrations[:, t] = conc
         error += loss**2
 
-    concentrations = np.array(concs).T
-    mse = error / data.shape[0] / data.shape[1]
+    # concentrations = np.array(concs).T
+    # mse = error / data.shape[0] / data.shape[1]
+    mse = error / data.shape[0] / n_time
 
     return concentrations, mse
 

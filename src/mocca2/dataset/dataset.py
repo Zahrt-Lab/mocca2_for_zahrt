@@ -13,7 +13,7 @@ from mocca2.classes.data2d import Data2D
 from mocca2.classes import Compound, Component
 from mocca2.dataset.settings import ProcessingSettings
 from mocca2.clustering.cluster_components import cluster_components
-from mocca2.math import cosine_similarity, entropy_similarity
+from mocca2.math import cosine_similarity, remove_noise
 from mocca2.serializing import dict_encoder
 
 
@@ -268,7 +268,7 @@ class MoccaDataset:
         self.settings = settings
 
         def check_nans(self):
-            if any([c is None for c in self.chromatograms.values()]):
+            if any(c is None for c in self.chromatograms.values()):
                 raise Exception("Some chromatograms are missing")
 
         check_nans(self)
@@ -498,27 +498,16 @@ class MoccaDataset:
 
         dt = self.time_step()
         assert dt is not None
+        
+        # Pre-compute peak widths for all components (avoid redundant O(N^2) recomputation)
+        _peak_widths = {}
+        for comp in components:
+            half_max = np.max(comp.concentration) / 2
+            _peak_widths[id(comp)] = np.sum(comp.concentration > half_max) / 2
 
         def are_same_compound(comp1: Component, comp2: Component) -> bool:
-            # estimate peak width
-            pw1 = (
-                np.sum(
-                    np.clip(
-                        comp1.concentration - np.max(comp1.concentration) / 2, 0, np.inf
-                    )
-                    > 0
-                )
-                / 2
-            )
-            pw2 = (
-                np.sum(
-                    np.clip(
-                        comp2.concentration - np.max(comp2.concentration) / 2, 0, np.inf
-                    )
-                    > 0
-                )
-                / 2
-            )
+            pw1 = _peak_widths[id(comp1)]
+            pw2 = _peak_widths[id(comp2)]
             max_peak_dist = pw1 + pw2
 
             if (
@@ -537,25 +526,8 @@ class MoccaDataset:
             return True
         
         def are_same_compound_ms(comp1: Component, comp2: Component) -> bool:
-            # estimate peak width
-            pw1 = (
-                np.sum(
-                    np.clip(
-                        comp1.concentration - np.max(comp1.concentration) / 2, 0, np.inf
-                    )
-                    > 0
-                )
-                / 2
-            )
-            pw2 = (
-                np.sum(
-                    np.clip(
-                        comp2.concentration - np.max(comp2.concentration) / 2, 0, np.inf
-                    )
-                    > 0
-                )
-                / 2
-            )
+            pw1 = _peak_widths[id(comp1)]
+            pw2 = _peak_widths[id(comp2)]
             max_peak_dist = pw1 + pw2
 
             if (
@@ -565,10 +537,13 @@ class MoccaDataset:
                 print("DEBUG: too far", comp1.elution_time, comp2.elution_time, max_peak_dist * settings.max_peak_distance)
                 return False
             if (
-                entropy_similarity(comp1.spectrum, comp2.spectrum, 0.01)
+                cosine_similarity(remove_noise(comp1.spectrum, 0.01), remove_noise(comp2.spectrum, 0.01))
                 < settings.min_spectrum_correl
             ):
-                print("DEBUG: spectra are not similar enough", entropy_similarity(comp1.spectrum, comp2.spectrum, 0.01))
+                print("DEBUG: spectra without noise removal", 
+                      cosine_similarity(comp1.spectrum, comp2.spectrum))
+                print("DEBUG: spectra are not similar enough with noise removal", 
+                      cosine_similarity(remove_noise(comp1.spectrum, 0.01), remove_noise(comp2.spectrum, 0.01)))
                 return False
 
             return True
