@@ -503,11 +503,14 @@ class MoccaDataset:
         _peak_widths = {}
         for comp in components:
             half_max = np.max(comp.concentration) / 2
-            _peak_widths[id(comp)] = np.sum(comp.concentration > half_max) / 2
+            comp_id = id(comp)
+            _peak_widths[comp_id] = np.sum(comp.concentration > half_max) / 2
 
         def are_same_compound(comp1: Component, comp2: Component) -> bool:
-            pw1 = _peak_widths[id(comp1)]
-            pw2 = _peak_widths[id(comp2)]
+            comp1_id = id(comp1)
+            comp2_id = id(comp2)
+            pw1 = _peak_widths[comp1_id]
+            pw2 = _peak_widths[comp2_id]
             max_peak_dist = pw1 + pw2
 
             if (
@@ -526,8 +529,10 @@ class MoccaDataset:
             return True
         
         def are_same_compound_ms(comp1: Component, comp2: Component) -> bool:
-            pw1 = _peak_widths[id(comp1)]
-            pw2 = _peak_widths[id(comp2)]
+            comp1_id = id(comp1)
+            comp2_id = id(comp2)
+            pw1 = _peak_widths[comp1_id]
+            pw2 = _peak_widths[comp2_id]
             max_peak_dist = pw1 + pw2
 
             if (
@@ -586,8 +591,8 @@ class MoccaDataset:
                         for k in keys
                     ],
                 )
-                for id, chromatogram in zip(keys, results):
-                    self.chromatograms[id] = chromatogram
+                for chroma_key, chromatogram in zip(keys, results):
+                    self.chromatograms[chroma_key] = chromatogram
         check_nans(self)
 
         # Remove compounds that are not present
