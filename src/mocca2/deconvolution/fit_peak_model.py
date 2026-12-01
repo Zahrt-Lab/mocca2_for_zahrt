@@ -113,7 +113,7 @@ def fit_peak_model(
                 )
 
                 conc = concentrations[component]
-                peaks, info = find_peaks(conc, width=2, height=0, rel_height=0.3)
+                peaks, info = find_peaks(conc, width=1.0, height=0.0, rel_height=0.3)
                 if len(peaks) > 0:
                     idx = np.argmax(info["peak_heights"])
                     height = info["peak_heights"][idx]
@@ -150,7 +150,7 @@ def fit_peak_model(
 
             for conc in concentrations:
                 # if peak is present use it to get initial parameters
-                peaks, info = find_peaks(conc, width=2, height=0.0, rel_height=0.3)
+                peaks, info = find_peaks(conc, width=1.0, height=0.0, rel_height=0.3)
                 if len(peaks) > 0:
                     idx = np.argmax(info["peak_heights"])
                     height = info["peak_heights"][idx]

@@ -13,7 +13,7 @@ from mocca2.classes.data2d import Data2D
 from mocca2.classes import Compound, Component
 from mocca2.dataset.settings import ProcessingSettings
 from mocca2.clustering.cluster_components import cluster_components
-from mocca2.math import cosine_similarity, remove_noise
+from mocca2.math import cosine_similarity
 from mocca2.serializing import dict_encoder
 
 
@@ -517,38 +517,11 @@ class MoccaDataset:
                 abs(comp1.elution_time - comp2.elution_time)
                 > max_peak_dist * settings.max_peak_distance
             ):
-                print("DEBUG: too far", comp1.elution_time, comp2.elution_time, max_peak_dist * settings.max_peak_distance)
                 return False
             if (
                 cosine_similarity(comp1.spectrum, comp2.spectrum)
                 < settings.min_spectrum_correl
             ):
-                print("DEBUG: spectra are not similar enough", cosine_similarity(comp1.spectrum, comp2.spectrum))
-                return False
-
-            return True
-        
-        def are_same_compound_ms(comp1: Component, comp2: Component) -> bool:
-            comp1_id = id(comp1)
-            comp2_id = id(comp2)
-            pw1 = _peak_widths[comp1_id]
-            pw2 = _peak_widths[comp2_id]
-            max_peak_dist = pw1 + pw2
-
-            if (
-                abs(comp1.elution_time - comp2.elution_time)
-                > max_peak_dist * settings.max_peak_distance
-            ):
-                print("DEBUG: too far", comp1.elution_time, comp2.elution_time, max_peak_dist * settings.max_peak_distance)
-                return False
-            if (
-                cosine_similarity(remove_noise(comp1.spectrum, 0.01), remove_noise(comp2.spectrum, 0.01))
-                < settings.min_spectrum_correl
-            ):
-                print("DEBUG: spectra without noise removal", 
-                      cosine_similarity(comp1.spectrum, comp2.spectrum))
-                print("DEBUG: spectra are not similar enough with noise removal", 
-                      cosine_similarity(remove_noise(comp1.spectrum, 0.01), remove_noise(comp2.spectrum, 0.01)))
                 return False
 
             return True
@@ -556,15 +529,9 @@ class MoccaDataset:
         def importance(comp: Component) -> float:
             return comp.integral * comp.peak_fraction**4
 
-        if ms_mode:
-            print("DEBUG: Using entropy similarity for clustering in MS mode")
-            self.compounds = cluster_components(
-                components, are_same=are_same_compound_ms, weights=importance
-            )
-        else:
-            self.compounds = cluster_components(
-                components, are_same=are_same_compound, weights=importance
-            )
+        self.compounds = cluster_components(
+            components, are_same=are_same_compound, weights=importance
+        )
 
         # Refine peaks
         if verbose:

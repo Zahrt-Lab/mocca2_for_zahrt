@@ -73,19 +73,18 @@ def deconvolve_adaptive(
         )
         # Check whether improvement is sufficiently large to justify extra component
         if prev_mse != np.inf:
-            print(f"DEBUG: improvement with {n_comps} components", (prev_mse - mse) / prev_mse)            
             # If not, break and keep previous result
-            if np.abs(prev_mse - mse) / prev_mse < min_rel_improvement: 
+            if prev_mse < mse or np.abs(prev_mse - mse) / prev_mse < min_rel_improvement:
                 concs, spectra, mse = prev_concs, prev_spectra, prev_mse
                 break
 
-        print("Number of spectra", len(spectra), spectra.shape, mse)
         # Check spectra of new components
         if len(spectra) > 1:
             sim_matrix = cosine_similarity(spectra)
             upper_tri = sim_matrix[np.triu_indices(sim_matrix.shape[0], k=1)]
-            print(sim_matrix)
-            if np.all(upper_tri > 0.99):
+            # NOTE: not sure if all or any
+            # TODO: this similarity threshold should be adaptive as well
+            if np.any(upper_tri > 0.95):
                 concs, spectra, mse = prev_concs, prev_spectra, prev_mse
                 break
         
@@ -146,8 +145,8 @@ def deconvolve_fixed(data: NDArray, n_comps: int, model: PeakModel, relaxe_concs
         spectra, mse = spectra_from_concentrations(data, concs)
 
     # Normalize the spectra and scale concentrations accordingly
-    norm_factors = np.mean(spectra, axis=1) + 1e-7
-    spectra = (spectra.T / norm_factors).T
-    concs = (concs.T * norm_factors).T
+    norm_factors = np.mean(spectra, axis=1, keepdims=True) + 1e-7
+    spectra = spectra / norm_factors
+    concs = concs * norm_factors
 
     return concs, spectra, mse
