@@ -66,6 +66,7 @@ def deconvolve_adaptive(
 
     prev_mse = np.inf
     min_rel_improvement = 0.2
+    prev_concs, prev_spectra = None, None
     for n_comps in range(min_comps, max_comps+1):
         # Deconvolve peak with some increasing number of components
         concs, spectra, mse = deconvolve_fixed(
@@ -75,7 +76,12 @@ def deconvolve_adaptive(
         if prev_mse != np.inf:
             # If not, break and keep previous result
             if prev_mse < mse or np.abs(prev_mse - mse) / prev_mse < min_rel_improvement:
-                concs, spectra, mse = prev_concs, prev_spectra, prev_mse
+                if prev_concs is not None and prev_spectra is not None:
+                    concs, spectra, mse = prev_concs, prev_spectra, prev_mse
+                elif n_comps > 1:
+                    concs, spectra, mse = deconvolve_fixed(
+                        data, n_comps-1, model, relaxe_concs
+                    )
                 break
 
         # Check spectra of new components
@@ -85,13 +91,18 @@ def deconvolve_adaptive(
             # NOTE: not sure if all or any
             # TODO: this similarity threshold should be adaptive as well
             if np.any(upper_tri > 0.95):
-                concs, spectra, mse = prev_concs, prev_spectra, prev_mse
+                if prev_concs is not None and prev_spectra is not None:
+                    concs, spectra, mse = prev_concs, prev_spectra, prev_mse
+                elif n_comps > 1:
+                    concs, spectra, mse = deconvolve_fixed(
+                        data, n_comps-1, model, relaxe_concs
+                    )
                 break
-        
+
         # Check whether MSE is sufficiently small with current number
         if mse < max_mse:
             break
-        
+
         # Store current result for next iteration comparison
         prev_concs = concs
         prev_spectra = spectra
